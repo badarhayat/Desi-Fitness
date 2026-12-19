@@ -11,6 +11,7 @@
 
             <label for="weight">Weight (kg) / وزن</label>
             <input id="weight" name="weight" placeholder="77.8" value="{{ editing_weight.weight if editing_weight else '' }}">
+            <p class="muted">One weight per day: entering again for the same date replaces the old value. / ایک دن میں ایک وزن: اسی تاریخ پر دوبارہ ڈالنے سے پرانا وزن بدل جائے گا۔</p>
 
             {% if editing_weight %}
             <input type="hidden" name="weight_id" value="{{ editing_weight.id }}">
