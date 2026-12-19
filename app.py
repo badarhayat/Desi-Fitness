@@ -447,16 +447,21 @@ def _meal_payload(
 
 
 def _upsert_weight(user_data: dict, date: str, weight: float, entry_id: int | None = None) -> dict:
-    if entry_id is None:
-        entry = {"id": _next_id(user_data["weight_log"]), "date": date, "weight": weight}
-        user_data["weight_log"].append(entry)
-        return entry
-
-    entry = _find_entry(user_data["weight_log"], entry_id)
+    """Save weight for a date. Only one weight is kept per date: entering a
+    weight again for the same date overrides the earlier value."""
+    log = user_data["weight_log"]
+    entry = _find_entry(log, entry_id) if entry_id is not None else None
     if entry is None:
-        entry = {"id": entry_id}
-        user_data["weight_log"].append(entry)
+        # Reuse the latest existing entry for this date, if any (override).
+        same_date = [e for e in log if e.get("date") == date]
+        if same_date:
+            entry = max(same_date, key=lambda e: e.get("id", 0))
+        else:
+            entry = {"id": entry_id if entry_id is not None else _next_id(log)}
+            log.append(entry)
     entry.update({"date": date, "weight": weight})
+    # Drop any other entries on the same date so the graph shows the new value.
+    log[:] = [e for e in log if e is entry or e.get("date") != date]
     return entry
 
 
@@ -503,9 +508,11 @@ def _build_graph_rows(user_data: dict) -> list[dict]:
 
     rows = []
     for date in sorted(dates):
-        weight = next(
-            (entry["weight"] for entry in user_data["weight_log"] if entry["date"] == date),
-            None,
+        weight_entries = [e for e in user_data["weight_log"] if e["date"] == date]
+        weight = (
+            max(weight_entries, key=lambda e: e.get("id", 0))["weight"]
+            if weight_entries
+            else None
         )
         steps = next(
             (entry["steps"] for entry in user_data["steps_log"] if entry["date"] == date),
